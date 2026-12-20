@@ -1,0 +1,7 @@
+bin/
+obj/
+.vs/
+AppPackages/
+*.user
+uwp/certs/*.pfx
+uwp/certs/*.cer
