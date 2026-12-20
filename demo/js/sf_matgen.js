@@ -292,6 +292,28 @@ grass: { rough: 0.15, strength: 5.5, body: /* glsl */`
     LAYER: { grass: 0, soil: 1, rock: 2, sand: 3, pad: 4, crust: 5 },
     build(renderer, size) {
       const t0 = performance.now();
+      if (root.__STARFIGHTER_XBOX__) {
+        const data = (r, g, b, a) => {
+          const bytes = new Uint8Array([r, g, b, a]);
+          const tex = new THREE.DataTexture(bytes, 1, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
+          tex.needsUpdate = true; tex.magFilter = tex.minFilter = THREE.LinearFilter;
+          tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+          return tex;
+        };
+        const array = (r, g, b, a) => {
+          const bytes = new Uint8Array(4 * ORDER.length);
+          for (let i = 0; i < bytes.length; i += 4) { bytes[i] = r; bytes[i + 1] = g; bytes[i + 2] = b; bytes[i + 3] = a; }
+          const tex = new THREE.DataArrayTexture(bytes, 1, 1, ORDER.length);
+          tex.format = THREE.RGBAFormat; tex.type = THREE.UnsignedByteType; tex.needsUpdate = true;
+          tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+          return tex;
+        };
+        const albedo = array(160, 160, 160, 128), normal = array(128, 128, 255, 220);
+        const macro = data(128, 128, 128, 128), waves = data(128, 128, 128, 128), puffs = data(128, 128, 128, 128);
+        SF.matgen.planet = 'EARTH'; SF.matgen.planetMs = 0; SF.matgen.setPlanet = function () {};
+        SF.matgen.buildMs = performance.now() - t0;
+        return { albedo, normal, macro, waves, puffs };
+      }
       size = size || 1024;
       const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
       const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false; scene.add(quad);

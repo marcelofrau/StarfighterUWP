@@ -109,7 +109,7 @@
       this.offTex.wrapS = this.offTex.wrapT = THREE.RepeatWrapping; this.offTex.magFilter = this.offTex.minFilter = THREE.LinearFilter;
       this.dist = new Float32Array(65536);                       // cells to the nearest non-sea cell (0 on land)
       this.kinds = new Uint8Array(65536).fill(255);
-      const rt = (s, type) => new THREE.WebGLRenderTarget(s, s, { type: type || THREE.HalfFloatType, depthBuffer: false,
+      const rt = (s, type) => new THREE.WebGLRenderTarget(s, s, { type: type || (root.__STARFIGHTER_XBOX__ ? THREE.UnsignedByteType : THREE.HalfFloatType), depthBuffer: false,
         wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
       this.shore = rt(1024); this.a = rt(1024); this.b = rt(1024); this.light = rt(1024); this.glow = rt(128);
       const mk = (fs, u) => new THREE.ShaderMaterial({ vertexShader: FSVS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false });

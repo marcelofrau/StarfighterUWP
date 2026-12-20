@@ -652,14 +652,14 @@
     gfx.shadows = new Shadows(); gfx.reflection = new Reflection(); gfx.post = new SF.Post();
     gfx.fields = new SF.Fields(renderer);
     U.uLightTex.value = gfx.fields.light.texture; U.uShoreTex.value = gfx.fields.shore.texture; U.uGlowTex.value = gfx.fields.glow.texture;
-    gfx.usePost = true; gfx._cloudAge = 0;
+    gfx.usePost = !root.__STARFIGHTER_XBOX__; gfx._cloudAge = 0;
     gfx.applyQuality(gfx.quality.id);
   };
   gfx.applyQuality = function (id) {
     const Q = gfx.quality = PRESETS[id] || PRESETS.high;
     gfx.shadows.setSizes(Q.shadow);
     if (gfx.clouds) gfx.clouds.dispose();
-    gfx.clouds = new THREE.WebGLRenderTarget(Q.cloudW, Q.cloudW / 8, { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    gfx.clouds = new THREE.WebGLRenderTarget(Q.cloudW, Q.cloudW / 8, { type: root.__STARFIGHTER_XBOX__ ? THREE.UnsignedByteType : THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     gfx.skyMat.uniforms.uClouds.value = U.uCloudPan.value = gfx.clouds.texture; gfx._cloudAge = 1e9;
     U.uDetail.value = Q.detail;
     if (gfx.post.w) gfx.resize(gfx.post.w, gfx.post.h, true);
@@ -705,7 +705,13 @@
       gfx._cloudAge = 0; gfx.post.pass(renderer, gfx.cloudMat, gfx.clouds); renderer.setRenderTarget(null);
     }
     gfx.shadows.render(renderer, scene);
-    if (!gfx.usePost) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
+    if (!gfx.usePost) {
+      renderer.setRenderTarget(null); renderer.render(scene, camera);
+      const ac = renderer.autoClear, soft = gfx.fxSoft.value;
+      gfx.fxSoft.value = 0; renderer.autoClear = false; renderer.render(gfx.fxScene, camera);
+      renderer.autoClear = ac; gfx.fxSoft.value = soft;
+      return;
+    }
     const R = gfx.reflection, w = gfx.water;
     R.on = !!(gfx.quality.reflect && w && w.visible && gfx.fields.hasSea && camera.isPerspectiveCamera && camera.position.y > SF.WATER_Y + 0.02);
     if (R.on) {

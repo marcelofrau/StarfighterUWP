@@ -107,6 +107,36 @@
       p += N * clamp(push, -1.1, 0.75);
       vWorldPos = p; vNormal = N; vMask = vec3(0.0); vOrig = v.w + dug; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
     }`;
+  const XBOX_TERRAIN_FS = /* glsl */`
+    varying vec3 vWorldPos, vNormal, vMask;
+    varying float vOrig;
+    uniform sampler2D uBurn;
+    uniform vec3 uGrassT, uSoilT, uRockT, uDeep, uShallow;
+    uniform vec3 uBed0, uBed1, uBed2, uHot0, uHot2;
+    void main() {
+      vec3 wp = vWorldPos, N = normalize(vNormal), V = normalize(uCamPos - wp);
+      vec2 wuv = cellUv(wp);
+      vec4 li = texture(uLightTex, wuv), burn = texture(uBurn, wuv);
+      vec3 base;
+      float slope = 1.0 - clamp(N.y, 0.0, 1.0), rock = smoothstep(0.12, 0.42, slope + vMask.y * 0.05);
+      vec3 grass = uGrassT * vec3(0.20, 0.34, 0.12);
+      vec3 bed = mix(uBed0, mix(uBed1, uBed2, 0.35), 0.35 + 0.65 * sin(wp.y * 0.12) * 0.5 + 0.325);
+      base = mix(grass, bed * uRockT, max(rock, smoothstep(0.3, 1.4, max(vOrig - wp.y, 0.0))));
+      base = mix(base, uSoilT * vec3(0.32, 0.27, 0.20), smoothstep(0.48, 0.70, slope) * (1.0 - rock));
+      float grain = hash12(floor(wp.xz * 8.0 + wp.y * 0.13)), grain2 = hash12(floor(wp.xz * 27.0 - wp.y * 0.09));
+      float strata = 0.82 + 0.18 * sin(wp.y * 0.48 + grain * 1.7);
+      base *= mix(0.82 + grain * 0.26 + grain2 * 0.10, strata * (0.80 + grain2 * 0.30), rock);
+      float pad = vMask.x, sea = vMask.z;
+      base = mix(base, vec3(0.27, 0.28, 0.27) * (0.86 + grain2 * 0.20), pad);
+      base = mix(base, mix(uDeep, uShallow, 0.15) * 0.45, sea);
+      float scorch = burn.g;
+      base = mix(base, vec3(0.035, 0.025, 0.02), scorch * 0.7);
+      float ao = mix(0.68, 1.0, max(li.b, 0.0));
+      N = normalize(N + vec3(grain - 0.5, 0.0, grain2 - 0.5) * rock * 0.20);
+      vec3 col = shade(toLin(base), 0.86, 0.0, N, N, V, wp, ao);
+      col += mix(uHot0, uHot2, burn.r) * burn.r * 0.75;
+      gl_FragColor = vec4(applyAtmosphereFog(col, wp), 1.0);
+    }`;
   const TERRAIN_FS = /* glsl */`
     varying vec3 vWorldPos, vNormal, vMask;
     varying float vOrig;
@@ -318,6 +348,7 @@
   SF.terrainMaterial = function () {
     const T = SF.gfx.tex, L = SF.gfx.look || SF.PLANET_LOOK.EARTH, v = (a) => ({ value: new THREE.Vector3().fromArray(a) });
     if (terrainMat) return setLook(terrainMat, L);
+    const xbox = !!root.__STARFIGHTER_XBOX__;
     return terrainMat = new THREE.ShaderMaterial({
       uniforms: SF.gfx.sharedUniforms({
         uMatAlb: { value: T.albedo }, uMatNrm: { value: T.normal }, uMacro: { value: T.macro }, uWaves: { value: T.waves },
@@ -327,7 +358,7 @@
         uBed0: v(L.bed0), uBed1: v(L.bed1), uBed2: v(L.bed2), uBed3: v(L.bed3), uDry0: v(L.dry0), uDry1: v(L.dry1),
       }),
       vertexShader: TERRAIN_VS,
-      fragmentShader: SF.gfx.GLSL_COMMON + SF.GLSL_CELL + GLSL_K + TERRAIN_FS,
+      fragmentShader: SF.gfx.GLSL_COMMON + SF.GLSL_CELL + GLSL_K + (xbox ? XBOX_TERRAIN_FS : TERRAIN_FS),
     });
   };
 
